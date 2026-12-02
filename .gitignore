@@ -8,6 +8,7 @@ venv/
 
 # Environment variables
 .env
+conversation_log.csv
 
 # OS / editor
 .DS_Store

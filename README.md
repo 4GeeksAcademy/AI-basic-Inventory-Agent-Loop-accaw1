@@ -1,59 +1,49 @@
-# Python Hello
+# Coffee Shop Inventory Agent
 
-The most basic boilerplate to start a Python project at 4Geeks: start your very first Python project from scratch.
+A FastAPI inventory API and a manually implemented, tool-calling Groq assistant. Inventory is stored in `products.csv`; the CLI appends each user message, assistant response or tool call, and tool result to `conversation_log.csv`.
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/4GeeksAcademy/python-hello)
+## Setup
 
-## Getting started
+Install Python 3.15 and [uv](https://docs.astral.sh/uv/getting-started/installation/), then run `uv sync`. Create a `.env` file in the project root:
 
-### Option 1: Codespaces or Dev Container (recommended)
-
-Open this repository in GitHub Codespaces (or in VS Code with the Dev Containers extension). Everything is installed for you automatically:
-
-- Python 3.15
-- [uv](https://docs.astral.sh/uv/), the package and project manager
-- The 4Geeks Student extension and the Python extensions for VS Code
-
-### Option 2: Local setup
-
-Make sure you have Python 3.15 or newer installed. We strongly recommend [installing uv](https://docs.astral.sh/uv/getting-started/installation/), which can also install Python for you. Then run:
-
-```bash
-$ uv sync
+```dotenv
+GROQ_API_KEY=your_key_here
+# Optional:
+# GROQ_MODEL=openai/gpt-oss-120b
+# INVENTORY_API_URL=http://127.0.0.1:8000
 ```
 
-## What to do next?
+Keep `.env` private; it is ignored by Git. A Groq API key and network access are required for the agent.
 
-Open the `main.py` file and start writing your code.
+## Run
 
-Execute your code by typing the following command on your terminal:
-
-```bash
-$ uv run main.py
-```
-
-You can create and include as many Python files (a.k.a. modules) as you want using `import` statements.
-
-### Installing packages
+Open two terminals in the project directory:
 
 ```bash
-$ uv add requests
+# Terminal 1: start the API first
+uv run uvicorn api.app:app --reload
 ```
-
-This adds the package to `pyproject.toml` and `uv.lock`, so anyone who clones your project gets the same versions with `uv sync`.
-
-## Alternative: using pip
-
-If you prefer not to use uv, you can work with the standard `venv` and `pip` tools:
 
 ```bash
-$ python3 -m venv .venv
-$ source .venv/bin/activate      # On Windows: .venv\Scripts\activate
-$ python3 main.py
+# Terminal 2
+uv run python agent.py
 ```
 
-To install a package, run `pip install requests`, and remember to add it to the `dependencies` list in `pyproject.toml` so your project keeps track of it.
+Try “Add oat milk at Downtown, 30 liters”, “We sold 12 liters of oat milk at Downtown”, or “What is running low?”. The assistant asks for clarification when it cannot identify the location. Type `exit`, or press Ctrl+C, to stop the agent; then stop the API with Ctrl+C. A new agent session starts with fresh in-memory context, while the CSV log retains prior sessions.
 
-### Contributors
+## API
 
-This template was built as part of the [4Geeks Python Resources](https://4geeks.com/technology/python) for learning at [4Geeks.com](https://4geeks.com) by [Alejandro Sanchez](https://twitter.com/alesanchezr) and [many other contributors](https://github.com/4GeeksAcademy/python-hello/graphs/contributors).
+- `GET /inventory`: list all products.
+- `POST /inventory`: create a product, e.g. `{"name":"Oat milk","quantity":30,"unit":"liters","location":"Downtown"}`. Location defaults to `Main` if omitted.
+- `PATCH /inventory/{product_id}`: change stock, e.g. `{"delta":-12}`. Stock cannot go negative.
+- `GET /inventory/alerts?threshold=10`: products strictly below the threshold; the default is 10.
+
+Products with the same name can exist at different locations, but not twice at the same location. Quantities can be fractional. Interactive API documentation is available at `http://127.0.0.1:8000/docs`. `INVENTORY_FILE` can override the default root `products.csv` path for the API.
+
+Run one API process/worker: writes are protected within a process and replaced atomically, but concurrent processes do not share a lock. Back up `products.csv` and `conversation_log.csv` as needed; the latter is ignored by Git because it can contain private conversation data. This local API has no authentication and should not be exposed publicly.
+
+## Tests
+
+```bash
+uv run python -m unittest discover -s tests -v
+```
